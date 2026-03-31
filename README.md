@@ -1,5 +1,10 @@
 # heic2pdf
 
+[![Platform](https://img.shields.io/badge/platform-macOS-blue)](https://github.com/incu6us/heic2pdf)
+[![Shell](https://img.shields.io/badge/shell-bash-green)](https://github.com/incu6us/heic2pdf)
+[![Python](https://img.shields.io/badge/python-3.x-yellow)](https://www.python.org/)
+[![License](https://img.shields.io/github/license/incu6us/heic2pdf)](https://github.com/incu6us/heic2pdf/blob/master/LICENSE)
+
 Batch convert HEIC photos into a single PDF file. Built for macOS.
 
 ## Requirements
