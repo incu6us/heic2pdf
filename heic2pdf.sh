@@ -81,15 +81,17 @@ done
 echo ""
 
 # Assemble JPEG → PDF using Pillow
-python3 - "$OUTPUT" "$ROTATE" "$DPI" "$PAGESIZE" "${JPEGS[@]}" <<'PYEOF'
+python3 - "$OUTPUT" "$ROTATE" "$DPI" "$PAGESIZE" "$QUALITY" "${JPEGS[@]}" <<'PYEOF'
 import sys
 from PIL import Image
+from io import BytesIO
 
 output = sys.argv[1]
 rotate = sys.argv[2]
 dpi = int(sys.argv[3])
 pagesize = sys.argv[4]
-paths = sys.argv[5:]
+quality = int(sys.argv[5])
+paths = sys.argv[6:]
 
 # Page dimensions in inches
 PAGE_SIZES = {
@@ -123,7 +125,11 @@ for p in paths:
         max_h = int(page_h_in * dpi)
         img.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
 
-    images.append(img)
+    # Re-compress at target JPEG quality so PDF embeds smaller data
+    buf = BytesIO()
+    img.save(buf, "JPEG", quality=quality)
+    buf.seek(0)
+    images.append(Image.open(buf).convert("RGB"))
 
 if images:
     images[0].save(output, "PDF", save_all=True, append_images=images[1:])
