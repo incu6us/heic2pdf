@@ -32,6 +32,8 @@ cp heic2pdf.sh /usr/local/bin/heic2pdf
 |------|-------------|---------|
 | `-o FILE` | Output PDF filename | `output.pdf` |
 | `-q 1-100` | JPEG quality | `85` |
+| `-d DPI` | Resolution — lower means smaller file (use `0` for original) | `150` |
+| `-p SIZE` | Page size: `a4`, `letter` | `a4` |
 | `-s MODE` | Sort order: `name`, `date`, `none` | `name` |
 | `-r MODE` | Rotation: `auto`, `none`, `90`, `180`, `270` | `auto` |
 | `-h` | Show help | |
@@ -42,6 +44,17 @@ cp heic2pdf.sh /usr/local/bin/heic2pdf
 - `none` — no rotation applied
 - `90` / `180` / `270` — force rotate all images by the specified angle
 
+### Size control
+
+The `-d` (DPI) and `-q` (quality) flags control output file size:
+
+| Settings | ~Size for 24 pages |
+|---|---|
+| `-d 150 -q 85` (default) | 4-6 MB |
+| `-d 150 -q 70` | 3-4 MB |
+| `-d 200 -q 85` | 7-10 MB |
+| `-d 0 -q 85` (original resolution) | ~49 MB |
+
 ## Examples
 
 ```bash
@@ -50,6 +63,15 @@ cp heic2pdf.sh /usr/local/bin/heic2pdf
 
 # Custom output name and high quality
 ./heic2pdf.sh -o vacation.pdf -q 95 *.heic
+
+# Small file size — lower DPI and quality
+./heic2pdf.sh -d 120 -q 65 -o compact.pdf *.heic
+
+# Full resolution, no downscaling
+./heic2pdf.sh -d 0 -o fullres.pdf *.heic
+
+# Letter page size
+./heic2pdf.sh -p letter -o us-doc.pdf *.heic
 
 # Sort by file date, no rotation
 ./heic2pdf.sh -s date -r none -o album.pdf *.heic
@@ -61,5 +83,6 @@ cp heic2pdf.sh /usr/local/bin/heic2pdf
 ## How it works
 
 1. `sips` converts each HEIC file to a temporary JPEG
-2. Python/Pillow assembles the JPEGs into a multi-page PDF
-3. Temporary files are cleaned up automatically
+2. Python/Pillow downscales images to fit the target page size at the specified DPI (unless `-d 0`)
+3. Pillow assembles the images into a multi-page PDF
+4. Temporary files are cleaned up automatically

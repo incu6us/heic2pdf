@@ -2,12 +2,14 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: heic2pdf [-o output.pdf] [-q quality] [-s sort] file1.heic file2.heic ..."
-    echo "       heic2pdf [-o output.pdf] [-q quality] [-s sort] *.heic"
+    echo "Usage: heic2pdf [-o output.pdf] [-q quality] [-d dpi] [-p page] [-s sort] file1.heic file2.heic ..."
+    echo "       heic2pdf [-o output.pdf] [-q quality] [-d dpi] [-p page] [-s sort] *.heic"
     echo ""
     echo "Options:"
     echo "  -o FILE    Output PDF filename (default: output.pdf)"
     echo "  -q 1-100   JPEG quality (default: 85)"
+    echo "  -d DPI     Resolution in DPI — lower means smaller file (default: 150, use 0 for original)"
+    echo "  -p SIZE    Page size: a4 (default), letter"
     echo "  -s MODE    Sort order: name (default), date, none"
     echo "  -r MODE    Rotation: auto (default, landscape→portrait), none, 90, 180, 270"
     echo "  -h         Show this help"
@@ -16,13 +18,17 @@ usage() {
 
 OUTPUT="output.pdf"
 QUALITY=85
+DPI=150
+PAGESIZE="a4"
 SORT="name"
 ROTATE="auto"
 
-while getopts "o:q:s:r:h" opt; do
+while getopts "o:q:d:p:s:r:h" opt; do
     case $opt in
         o) OUTPUT="$OPTARG" ;;
         q) QUALITY="$OPTARG" ;;
+        d) DPI="$OPTARG" ;;
+        p) PAGESIZE="$OPTARG" ;;
         s) SORT="$OPTARG" ;;
         r) ROTATE="$OPTARG" ;;
         h) usage ;;
@@ -75,13 +81,27 @@ done
 echo ""
 
 # Assemble JPEG → PDF using Pillow
-python3 - "$OUTPUT" "$ROTATE" "${JPEGS[@]}" <<'PYEOF'
+python3 - "$OUTPUT" "$ROTATE" "$DPI" "$PAGESIZE" "${JPEGS[@]}" <<'PYEOF'
 import sys
 from PIL import Image
 
 output = sys.argv[1]
 rotate = sys.argv[2]
-paths = sys.argv[3:]
+dpi = int(sys.argv[3])
+pagesize = sys.argv[4]
+paths = sys.argv[5:]
+
+# Page dimensions in inches
+PAGE_SIZES = {
+    "a4": (8.27, 11.69),
+    "letter": (8.5, 11.0),
+}
+
+if pagesize not in PAGE_SIZES:
+    print(f"Error: Unknown page size '{pagesize}'. Use: a4, letter")
+    sys.exit(1)
+
+page_w_in, page_h_in = PAGE_SIZES[pagesize]
 
 ROTATIONS = {
     "90": Image.Transpose.ROTATE_90,
@@ -96,11 +116,20 @@ for p in paths:
         img = img.transpose(Image.Transpose.ROTATE_270)
     elif rotate in ROTATIONS:
         img = img.transpose(ROTATIONS[rotate])
+
+    # Downscale to fit page at target DPI
+    if dpi > 0:
+        max_w = int(page_w_in * dpi)
+        max_h = int(page_h_in * dpi)
+        img.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
+
     images.append(img)
 
 if images:
     images[0].save(output, "PDF", save_all=True, append_images=images[1:])
-    print(f"  Saved: {output} ({len(images)} pages)")
+    import os
+    size_mb = os.path.getsize(output) / (1024 * 1024)
+    print(f"  Saved: {output} ({len(images)} pages, {size_mb:.1f} MB)")
 PYEOF
 
 echo "Done!"
